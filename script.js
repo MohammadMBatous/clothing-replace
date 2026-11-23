@@ -1,0 +1,338 @@
+const $ = s => document.querySelector(s);
+const cv = $('#cv'), cx = cv.getContext('2d');
+let F = "'Cairo',sans-serif";
+const PAL = [
+  { n: 'كرفت', bg: '#151515', ac: '#e02d3d', l: 'arc' },
+  { n: 'عنابي', bg: '#e6d9b5', ac: '#5a1424', l: 'arc' },
+  { n: 'زمردي', bg: '#0f3d32', ac: '#d4af37', l: 'glow' },
+  { n: 'ملكي', bg: '#0b1f4b', ac: '#3e7bfa', l: 'glow' },
+  { n: 'بنفسجي', bg: '#2a1245', ac: '#c77dff', l: 'frame' },
+  { n: 'مشمشي', bg: '#fff1e0', ac: '#f26b1d', l: 'arc' },
+  { n: 'وردي', bg: '#ffe4ec', ac: '#d81b60', l: 'glow' },
+  { n: 'تركوازي', bg: '#d9f7f3', ac: '#00838f', l: 'arc' },
+  { n: 'فحمي', bg: '#3b3a3f', ac: '#e02d3d', l: 'frame' },
+  { n: 'ليموني', bg: '#f4f9d0', ac: '#556b2f', l: 'glow' },
+  { n: 'ناصع', bg: '#ffffff', ac: '#151515', l: 'arc' },
+  { n: 'أصفر', bg: '#ffd60a', ac: '#151515', l: 'frame' },
+  { n: 'زيتي', bg: '#2f3b2a', ac: '#c9b27c', l: 'arc' },
+  { n: 'سماوي', bg: '#e3f2ff', ac: '#0d47a1', l: 'frame' },
+  { n: 'أحمر داكن', bg: '#ae2430', ac: '#151515', l: 'glow' },
+  { n: 'رملي', bg: '#c8a97e', ac: '#3b3a3f', l: 'arc' }
+];
+const st = {
+  w: 1080, h: 1080, bg: PAL[0].bg, ac: PAL[0].ac, autoLay: PAL[0].l, layout: 'auto', logoMode: 'auto',
+  name: $('#name').value, desc: $('#desc').value, scan: $('#scan').value, scale: 1, ts: 1, ds: 1, gs: 1,
+  src: null, cut: null, logo: null, q1: null, q2: null
+};
+
+const rgb = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16));
+const hex = a => '#' + a.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+const lum = x => { const [r, g, b] = rgb(x); return (.299 * r + .587 * g + .114 * b) / 255 };
+const ink = x => lum(x) > .58 ? '#151515' : '#ffffff';
+const mix = (a, b, t) => { const p = rgb(a), q = rgb(b); return hex(p.map((v, i) => v + (q[i] - v) * t)) };
+const rg = (x, a) => `rgba(${rgb(x).join(',')},${a})`;
+const hsl = (h, s, l) => {
+  h = ((h % 360) + 360) % 360;
+  const a = s * Math.min(l, 1 - l), f = n => { const k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)) * 1 };
+  return hex([f(0) * 255, f(8) * 255, f(4) * 255]);
+};
+const toHsl = (r, g, b) => {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  let h = 0, s = 0;
+  if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60 }
+  return [h, s, l];
+};
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+let raf;
+const draw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(render) };
+
+const loadFile = (f, cb) => { const i = new Image(); i.onload = () => cb(i); i.src = URL.createObjectURL(f) };
+const local = location.protocol === 'file:';
+const A = window.ASSETS || {};
+const asset = (src, cb) => { if (!src) return; const i = new Image(); if (src.slice(0, 5) !== 'data:') i.crossOrigin = 'anonymous'; i.onload = () => cb(i); i.src = src };
+const SAMPLE = 'شركة كرفت متخصصون في تجارة كافة أصناف الزي العربي امسح الرمز للتواصل معنا ابتثجحخدذرزسشصضطظعغفقكلمنهوي ةىءآأإؤئ CRAFT 0123456789';
+const loadFont = f => Promise.all([400, 600, 700, 900].map(w => document.fonts.load(`${w} 20px "${f}"`, SAMPLE + st.name + st.desc + st.scan).catch(() => 0)));
+
+function cutout(img, remove, tol) {
+  const sc = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.round(img.naturalWidth * sc), h = Math.round(img.naturalHeight * sc);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(img, 0, 0, w, h);
+  const id = x.getImageData(0, 0, w, h), d = id.data;
+  let hasA = false;
+  for (let i = 3; i < d.length; i += 4 * 61) if (d[i] < 250) { hasA = true; break }
+  if (!remove && !hasA) return c;
+  if (!hasA) {
+    const ed = [];
+    for (let i = 0; i < w; i += 3) ed.push(i, (h - 1) * w + i);
+    for (let j = 0; j < h; j += 3) ed.push(j * w, j * w + w - 1);
+    const med = ch => { const a = ed.map(p => d[p * 4 + ch]).sort((u, v) => u - v); return a[a.length >> 1] };
+    const br = med(0), bg = med(1), bb = med(2);
+    const dist = p => { const o = p * 4; return Math.hypot(d[o] - br, d[o + 1] - bg, d[o + 2] - bb) };
+    const m = new Uint8Array(w * h), stk = [];
+    const push = p => { if (!m[p] && dist(p) <= tol) { m[p] = 1; stk.push(p) } };
+    for (let i = 0; i < w; i++) { push(i); push((h - 1) * w + i) }
+    for (let j = 0; j < h; j++) { push(j * w); push(j * w + w - 1) }
+    while (stk.length) {
+      const p = stk.pop(), px = p % w;
+      if (px > 0) push(p - 1);
+      if (px < w - 1) push(p + 1);
+      if (p >= w) push(p - w);
+      if (p < w * (h - 1)) push(p + w);
+    }
+    for (let p = 0; p < w * h; p++) {
+      if (m[p]) { d[p * 4 + 3] = 0; continue }
+      const px = p % w;
+      if ((px > 0 && m[p - 1]) || (px < w - 1 && m[p + 1]) || (p >= w && m[p - w]) || (p < w * (h - 1) && m[p + w]))
+        d[p * 4 + 3] = Math.min(255, 255 * dist(p) / (tol * 1.8));
+    }
+    x.putImageData(id, 0, 0);
+  }
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) if (d[(y * w + xx) * 4 + 3] > 12) {
+    if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 <= x0 || y1 <= y0) return c;
+  const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+  o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+  return o;
+}
+
+function processImage() {
+  if (!st.src) return;
+  st.cut = cutout(st.src, $('#rm').checked, +$('#tol').value);
+  draw();
+}
+
+function dominant() {
+  if (!st.cut) return null;
+  const c = document.createElement('canvas'), n = 56;
+  c.width = c.height = n;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  const r = Math.min(n / st.cut.width, n / st.cut.height);
+  x.drawImage(st.cut, 0, 0, st.cut.width * r, st.cut.height * r);
+  const d = x.getImageData(0, 0, n, n).data, b = {};
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 200) continue;
+    const [, s, l] = toHsl(d[i], d[i + 1], d[i + 2]);
+    if (l > .93 || l < .05) continue;
+    const k = (d[i] >> 5) + ',' + (d[i + 1] >> 5) + ',' + (d[i + 2] >> 5), wt = 1 + s * 2;
+    const e = b[k] || (b[k] = { n: 0, r: 0, g: 0, b: 0 });
+    e.n += wt; e.r += d[i] * wt; e.g += d[i + 1] * wt; e.b += d[i + 2] * wt;
+  }
+  const top = Object.values(b).sort((p, q) => q.n - p.n)[0];
+  return top ? toHsl(top.r / top.n, top.g / top.n, top.b / top.n) : null;
+}
+
+function harmony(mode) {
+  const dm = dominant();
+  if (!dm) return;
+  const [h, s] = dm, neutral = s < .12;
+  const bg = mode ? hsl(h + 180, clamp(s, .15, .35), .92) : hsl(h, clamp(s, .2, .45), .9);
+  const ac = neutral ? '#e02d3d' : mode ? hsl(h, clamp(s, .4, .7), .28) : hsl(h + 20, clamp(s, .35, .7), .24);
+  setColors(bg, ac, 'arc');
+}
+
+function setColors(bg, ac, lay) {
+  st.bg = bg; st.ac = ac;
+  if (lay) st.autoLay = lay;
+  $('#cbg').value = bg; $('#cac').value = ac;
+  draw();
+}
+
+function tint(img, col, w, h) {
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * st.scale); c.height = Math.round(h * st.scale);
+  const x = c.getContext('2d');
+  x.drawImage(img, 0, 0, c.width, c.height);
+  x.globalCompositeOperation = 'source-in';
+  x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+
+const wrap = (t, w) => {
+  const ls = []; let l = '';
+  for (const x of t.split(' ')) {
+    const n = l ? l + ' ' + x : x;
+    if (cx.measureText(n).width > w && l) { ls.push(l); l = x } else l = n;
+  }
+  if (l) ls.push(l);
+  return ls;
+};
+
+function block(a, col, m) {
+  cx.save();
+  cx.direction = 'rtl'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillStyle = col;
+  let ns = m * .07;
+  cx.font = `900 ${ns}px ${F}`;
+  while (cx.measureText(st.name).width > a.w && ns > 8) { ns -= 2; cx.font = `900 ${ns}px ${F}` }
+  ns *= st.ts;
+  const ds = m * .03 * st.ds, ss = m * .026;
+  cx.font = `600 ${ds}px ${F}`;
+  const items = [[st.name, ns, 900, ns * 1.35, 1], ...wrap(st.desc, a.w).map(t => [t, ds, 600, ds * 1.6, .9]), [st.scan, ss, 700, ss * 2.4, .7]];
+  let y = a.cy - items.reduce((s, i) => s + i[3], 0) / 2;
+  for (const [t, sz, wt, hh, al] of items) {
+    cx.font = `${wt} ${sz}px ${F}`; cx.globalAlpha = al;
+    cx.fillText(t, a.x + a.w / 2, y + hh / 2);
+    y += hh;
+  }
+  cx.restore();
+}
+
+function qr(img, x, y, q) {
+  cx.save();
+  cx.fillStyle = '#fff'; cx.beginPath(); cx.roundRect(x, y, q, q, q * .09); cx.fill();
+  if (img) { const p = q * .07; cx.drawImage(img, x + p, y + p, q - 2 * p, q - 2 * p) }
+  else {
+    cx.strokeStyle = '#9a9a9a'; cx.lineWidth = q * .015; cx.setLineDash([q * .05, q * .04]);
+    cx.beginPath(); cx.roundRect(x + q * .08, y + q * .08, q * .84, q * .84, q * .05); cx.stroke();
+    cx.setLineDash([]); cx.fillStyle = '#8a8a8a'; cx.font = `700 ${q * .2}px ${F}`;
+    cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('QR', x + q / 2, y + q / 2);
+  }
+  cx.restore();
+}
+
+function render() {
+  const W = st.w, H = st.h, k = st.scale, m = Math.min(W, H), pad = m * .05;
+  const land = W / H > 1.25, lay = st.layout === 'auto' ? st.autoLay : st.layout;
+  cv.width = Math.round(W * k); cv.height = Math.round(H * k);
+  cx.setTransform(k, 0, 0, k, 0, 0);
+  cx.imageSmoothingQuality = 'high';
+  const g = cx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, st.bg); g.addColorStop(1, mix(st.bg, '#000000', .16));
+  cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+
+  const arcOn = lay === 'arc', zoneCol = ink(arcOn ? st.ac : st.bg);
+  let box, qa, qb, ta;
+
+  let lw = m * .3, lh = 0;
+  const lg = st.logo, ar = lg ? lg.naturalHeight / lg.naturalWidth : 0;
+  if (lg) { lh = lw * ar; if (lh > H * .12) { lh = H * .12; lw = lh / ar } } else lh = m * .06;
+
+  if (land) {
+    const sw = W * .2, q = Math.min(sw - pad, H * .34);
+    if (arcOn) { cx.fillStyle = st.ac; cx.fillRect(0, 0, sw, H); cx.fillRect(W - sw, 0, sw, H) }
+    box = { x: sw + pad * .5, y: pad * 1.5 + lh, w: W - 2 * sw - pad, h: H - lh - pad * 2.5 };
+    qa = [(sw - q) / 2, H / 2 - q - pad * .3, q]; qb = [(sw - q) / 2, H / 2 + pad * .3, q];
+    ta = { x: W - sw + pad * .3, w: sw - pad * .6, cy: H / 2 };
+  } else {
+    const q = Math.min(W * .2, H * .16), zh = Math.max(q + pad * 2, H * .2), z0 = H - zh;
+    if (arcOn) {
+      cx.fillStyle = st.ac; cx.beginPath(); cx.moveTo(0, z0 + zh * .04);
+      cx.quadraticCurveTo(W / 2, z0 - zh * .22, W, z0 + zh * .04);
+      cx.lineTo(W, H); cx.lineTo(0, H); cx.closePath(); cx.fill();
+    }
+    const top = pad * 1.5 + lh;
+    box = { x: pad, y: top, w: W - 2 * pad, h: (arcOn ? z0 + zh * .16 : z0 - pad * .3) - top };
+    qa = [pad, z0 + (zh - q) / 2, q]; qb = [W - pad - q, z0 + (zh - q) / 2, q];
+    ta = { x: pad * 2 + q, w: W - 2 * (pad * 2 + q), cy: z0 + zh / 2 + (arcOn ? zh * .02 : 0) };
+  }
+
+  if (lay === 'glow') {
+    const cxm = box.x + box.w / 2, cym = box.y + box.h / 2, r = Math.min(box.w, box.h) * .62;
+    const rgd = cx.createRadialGradient(cxm, cym, 0, cxm, cym, r);
+    rgd.addColorStop(0, rg(st.ac, .6)); rgd.addColorStop(1, rg(st.ac, 0));
+    cx.fillStyle = rgd; cx.fillRect(0, 0, W, H);
+  }
+  if (lay === 'frame') {
+    cx.strokeStyle = st.ac; cx.lineWidth = m * .009;
+    cx.beginPath(); cx.roundRect(pad * .5, pad * .5, W - pad, H - pad, m * .03); cx.stroke();
+    cx.globalAlpha = .4; cx.lineWidth = m * .003;
+    cx.beginPath(); cx.roundRect(pad * .9, pad * .9, W - pad * 1.8, H - pad * 1.8, m * .022); cx.stroke();
+    cx.globalAlpha = 1;
+  }
+
+  if (st.cut) {
+    const c = st.cut, r = Math.min(box.w / c.width, box.h / c.height), gw = c.width * r * st.gs, gh = c.height * r * st.gs;
+    cx.save();
+    cx.shadowColor = 'rgba(0,0,0,.4)'; cx.shadowBlur = m * .04 * k; cx.shadowOffsetY = m * .014 * k;
+    cx.drawImage(c, box.x + (box.w - gw) / 2, box.y + (box.h - gh) / 2, gw, gh);
+    cx.restore();
+  } else {
+    cx.save(); cx.fillStyle = rg(ink(st.bg), .45); cx.direction = 'rtl'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.font = `700 ${m * .04}px ${F}`; cx.fillText('ارفع صورة القطعة', box.x + box.w / 2, box.y + box.h / 2); cx.restore();
+  }
+
+  const mode = st.logoMode, lcol = { white: '#ffffff', dark: '#151515', red: '#e02d3d' }[mode] || (mode === 'auto' && lum(st.bg) < .5 ? '#ffffff' : null);
+  if (lg) {
+    const src = lcol ? tint(lg, lcol, lw, lh) : lg;
+    cx.drawImage(src, (W - lw) / 2, pad, lw, lh);
+  } else {
+    cx.save(); cx.fillStyle = lcol || '#e02d3d'; cx.textAlign = 'center'; cx.textBaseline = 'top';
+    cx.font = `900 ${lh}px ${F}`; cx.fillText('CRAFT', W / 2, pad); cx.restore();
+  }
+
+  qr(st.q1, ...qa); qr(st.q2, ...qb);
+  block(ta, zoneCol, m);
+}
+
+const tp = $('#tpls');
+PAL.forEach((p, i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = p.n;
+  b.style.background = `linear-gradient(135deg,${p.bg} 50%,${p.ac} 50%)`;
+  b.onclick = () => {
+    tp.querySelectorAll('.on').forEach(e => e.classList.remove('on'));
+    b.classList.add('on'); setColors(p.bg, p.ac, p.l);
+  };
+  tp.append(b);
+});
+tp.firstChild.classList.add('on');
+
+const size = (w, h) => { st.w = clamp(+w || 1080, 300, 4000); st.h = clamp(+h || 1080, 300, 4000); draw() };
+$('#preset').onchange = e => {
+  if (e.target.value === 'custom') return;
+  const [w, h] = e.target.value.split(',');
+  $('#w').value = w; $('#h').value = h; size(w, h);
+};
+['#w', '#h'].forEach(s => $(s).oninput = () => { $('#preset').value = 'custom'; size($('#w').value, $('#h').value) });
+$('#img').onchange = e => { if (e.target.files[0]) loadFile(e.target.files[0], i => { st.src = i; processImage() }) };
+$('#rm').onchange = processImage;
+let tm;
+$('#tol').oninput = () => { clearTimeout(tm); tm = setTimeout(processImage, 120) };
+$('#h1').onclick = () => harmony(0);
+$('#h2').onclick = () => harmony(1);
+$('#cbg').oninput = e => { st.bg = e.target.value; draw() };
+$('#cac').oninput = e => { st.ac = e.target.value; draw() };
+$('#lay').onchange = e => { st.layout = e.target.value; draw() };
+$('#lg').onchange = e => { st.logoMode = e.target.value; draw() };
+$('#rnd').onclick = () => {
+  const h = rnd(0, 360), dark = Math.random() > .5;
+  const lays = ['arc', 'glow', 'frame'];
+  setColors(hsl(h, rnd(.3, .6), dark ? rnd(.1, .2) : rnd(.86, .94)), hsl(h + rnd(25, 180), rnd(.55, .85), dark ? rnd(.5, .65) : rnd(.28, .4)), lays[Math.floor(Math.random() * 3)]);
+  tp.querySelectorAll('.on').forEach(e => e.classList.remove('on'));
+};
+[['#name', 'name'], ['#desc', 'desc'], ['#scan', 'scan']].forEach(([s, k]) => $(s).oninput = e => { st[k] = e.target.value; draw() });
+$('#q1').onchange = e => { if (e.target.files[0]) loadFile(e.target.files[0], i => { st.q1 = i; draw() }) };
+$('#q2').onchange = e => { if (e.target.files[0]) loadFile(e.target.files[0], i => { st.q2 = i; draw() }) };
+[['#ts', 'ts'], ['#ds', 'ds'], ['#gs', 'gs']].forEach(([s, k]) => $(s).oninput = e => { st[k] = e.target.value / 100; draw() });
+$('#font').onchange = e => {
+  const f = e.target.value;
+  loadFont(f).then(() => { F = `'${f}','Cairo',sans-serif`; draw() });
+};
+$('#scale').onchange = e => { st.scale = +e.target.value; draw() };
+const fail = () => alert('تعذّر تصدير الصورة. إن كانت الصفحة مفتوحة مباشرة من الجهاز فارفع الشعار والباركودين من الحقول بدل تحميلها تلقائياً، أو شغّل الصفحة عبر خادم محلي أو استضافة.');
+$('#dl').onclick = () => {
+  render();
+  try {
+    cv.toBlob(b => {
+      if (!b) return fail();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(b); a.download = `craft-${st.w}x${st.h}.png`;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }, 'image/png');
+  } catch (e) { fail() }
+};
+$('#lgf').onchange = e => { if (e.target.files[0]) loadFile(e.target.files[0], i => { st.logo = i; draw() }) };
+if (local && !A.logo) $('#note').hidden = false;
+
+asset(A.logo || (local ? '' : 'logo.png'), i => { st.logo = i; draw() });
+asset(A.qr1 || (local ? '' : 'qr-1.png'), i => { st.q1 = i; draw() });
+asset(A.qr2 || (local ? '' : 'qr-2.png'), i => { st.q2 = i; draw() });
+loadFont('Cairo').then(draw, draw);
+draw();

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تثبيت الشعار</title>
+<link rel="stylesheet" href="style.css">
+<script src="assets.js"></script>
+</head>
+<body>
+<main class="app" style="grid-template-columns:minmax(0,520px);justify-content:center">
+<section class="card">
+<h2>تثبيت الشعار داخل الكود</h2>
+<input type="file" id="f" accept="image/png,image/svg+xml,image/webp">
+<img id="p" alt="" style="max-width:100%;max-height:160px;object-fit:contain;display:none;background:#fff;border-radius:10px;padding:.5rem">
+<button type="button" id="d" disabled>تنزيل assets.js</button>
+<p class="note">استبدل ملف assets.js الموجود في مجلد الأداة بالملف الذي سيُنزَّل.</p>
+</section>
+</main>
+<script>
+const f = document.getElementById('f'), p = document.getElementById('p'), d = document.getElementById('d');
+let url = '';
+f.onchange = () => {
+  const r = new FileReader();
+  r.onload = () => { url = r.result; p.src = url; p.style.display = 'block'; d.disabled = false };
+  r.readAsDataURL(f.files[0]);
+};
+d.onclick = () => {
+  const A = window.ASSETS || {};
+  const t = 'window.ASSETS = {\n  logo: ' + JSON.stringify(url) + ',\n  qr1: ' + JSON.stringify(A.qr1 || '') + ',\n  qr2: ' + JSON.stringify(A.qr2 || '') + '\n};\n';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([t], { type: 'text/javascript' }));
+  a.download = 'assets.js';
+  document.body.append(a); a.click(); a.remove();
+};
+</script>
+</body>
+</html>

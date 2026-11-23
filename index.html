@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مصمم قوالب كرفت</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Tajawal:wght@400;700;900&family=Almarai:wght@400;700;800&family=Amiri:wght@400;700&family=Changa:wght@400;600;800&family=Reem+Kufi:wght@400;600;700&family=El+Messiri:wght@400;600;700&family=Noto+Kufi+Arabic:wght@400;600;900&family=Lalezar&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+<img src="logo.png" alt="CRAFT" onerror="this.remove()">
+<h1>مصمم قوالب المنتجات</h1>
+</header>
+<main class="app">
+<div class="panel">
+<section class="card">
+<h2>القياس</h2>
+<label>الحجم الجاهز
+<select id="preset">
+<option value="1080,1080">انستغرام – منشور مربع 1080×1080</option>
+<option value="1080,1350">انستغرام / فيسبوك – عمودي 1080×1350</option>
+<option value="1080,1920">ستوري وريلز – طولي 1080×1920</option>
+<option value="1080,2160">طولي مطوّل 1080×2160</option>
+<option value="1200,630">فيسبوك – منشور 1200×630</option>
+<option value="1640,624">فيسبوك – غلاف 1640×624</option>
+<option value="1600,900">عرضي 16:9 – 1600×900</option>
+<option value="custom">مخصص</option>
+</select>
+</label>
+<div class="row">
+<label>العرض<input type="number" id="w" min="300" max="4000" value="1080"></label>
+<label>الارتفاع<input type="number" id="h" min="300" max="4000" value="1080"></label>
+</div>
+</section>
+<section class="card">
+<h2>القطعة</h2>
+<input type="file" id="img" accept="image/*">
+<label class="chk"><input type="checkbox" id="rm" checked>تفريغ الخلفية تلقائياً</label>
+<label>حساسية التفريغ<input type="range" id="tol" min="12" max="140" value="48"></label>
+<label>حجم القطعة<input type="range" id="gs" min="40" max="160" value="100"></label>
+<div class="row">
+<button type="button" id="h1" class="ghost">ألوان متدرجة من القطعة</button>
+<button type="button" id="h2" class="ghost">ألوان مكمّلة للقطعة</button>
+</div>
+</section>
+<section class="card">
+<h2>القوالب والألوان</h2>
+<div id="tpls" class="tpls"></div>
+<div class="row">
+<label>الخلفية<input type="color" id="cbg" value="#151515"></label>
+<label>اللون الثانوي<input type="color" id="cac" value="#e02d3d"></label>
+</div>
+<div class="row">
+<label>التكوين
+<select id="lay">
+<option value="auto">تلقائي</option>
+<option value="arc">قوس سفلي</option>
+<option value="glow">هالة خلف القطعة</option>
+<option value="frame">إطار</option>
+</select>
+</label>
+<label>لون الشعار
+<select id="lg">
+<option value="auto">تلقائي</option>
+<option value="original">الأصلي</option>
+<option value="white">أبيض</option>
+<option value="dark">أسود</option>
+<option value="red">أحمر كرفت</option>
+</select>
+</label>
+</div>
+<button type="button" id="rnd" class="ghost">ألوان عشوائية</button>
+</section>
+<section class="card">
+<h2>النصوص والتواصل</h2>
+<label>الخط
+<select id="font">
+<option value="Cairo">Cairo – القاهرة</option>
+<option value="Tajawal">Tajawal – تجوال</option>
+<option value="Almarai">Almarai – المرعي</option>
+<option value="Amiri">Amiri – أميري</option>
+<option value="Changa">Changa – شنغا</option>
+<option value="Reem Kufi">Reem Kufi – ريم الكوفي</option>
+<option value="El Messiri">El Messiri – المسيري</option>
+<option value="Noto Kufi Arabic">Noto Kufi – نوتو الكوفي</option>
+<option value="Lalezar">Lalezar – لاله زار</option>
+</select>
+</label>
+<label>اسم الشركة<input type="text" id="name" value="شركة كرفت"></label>
+<label>حجم العنوان<input type="range" id="ts" min="50" max="200" value="100"></label>
+<label>الوصف<input type="text" id="desc" value="متخصصون في تجارة كافة أصناف الزي العربي"></label>
+<label>حجم الوصف<input type="range" id="ds" min="50" max="220" value="100"></label>
+<label>نص الباركود<input type="text" id="scan" value="امسح الرمز للتواصل معنا"></label>
+<label>الشعار<input type="file" id="lgf" accept="image/*"></label>
+<label>الباركود الأول<input type="file" id="q1" accept="image/*"></label>
+<label>الباركود الثاني<input type="file" id="q2" accept="image/*"></label>
+</section>
+</div>
+<section class="stage">
+<canvas id="cv" width="1080" height="1080"></canvas>
+<p class="note" id="note" hidden>الصفحة مفتوحة مباشرة من الجهاز: ثبّت الشعار عبر pin-logo.html أو ارفعه من الحقل لتتمكن من تحميل التصميم.</p>
+<div class="actions">
+<select id="scale" aria-label="الدقة">
+<option value="1">دقة قياسية ×1</option>
+<option value="2">دقة عالية ×2</option>
+</select>
+<button type="button" id="dl">تحميل التصميم</button>
+</div>
+</section>
+</main>
+<script src="assets.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
