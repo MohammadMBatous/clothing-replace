@@ -22,7 +22,8 @@ const PAL = [
 const st = {
   w: 1080, h: 1080, bg: PAL[0].bg, ac: PAL[0].ac, autoLay: PAL[0].l, layout: 'auto', logoMode: 'auto',
   name: $('#name').value, desc: $('#desc').value, scan: $('#scan').value, scale: 1, ts: 1, ds: 1, gs: 1,
-  src: null, cut: null, logo: null, q1: null, q2: null
+  src: null, cut: null, logo: null, q1: null, q2: null,
+  edit: false, exp: false, ox: 0, oy: 0, nc: null, dc: null, hit: null
 };
 
 const rgb = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16));
@@ -53,7 +54,7 @@ const loadFile = (f, cb) => { const i = new Image(); i.onload = () => cb(i); i.s
 const local = location.protocol === 'file:';
 const A = window.ASSETS || {};
 const asset = (src, cb) => { if (!src) return; const i = new Image(); if (src.slice(0, 5) !== 'data:') i.crossOrigin = 'anonymous'; i.onload = () => cb(i); i.src = src };
-const SAMPLE = 'شركة كرفت متخصصون في تجارة كافة أصناف الزي العربي امسح الرمز للتواصل معنا ابتثجحخدذرزسشصضطظعغفقكلمنهوي ةىءآأإؤئ CRAFT 0123456789';
+const SAMPLE = 'شركة كرفت متخصصون في تجارة كافة أصناف الزي العربي امسح الرمز للتواصل معنا  CRAFT ';
 const loadFont = f => Promise.all([400, 600, 700, 900].map(w => document.fonts.load(`${w} 20px "${f}"`, SAMPLE + st.name + st.desc + st.scan).catch(() => 0)));
 
 function cutout(img, remove, tol) {
@@ -173,10 +174,11 @@ function block(a, col, m) {
   ns *= st.ts;
   const ds = m * .03 * st.ds, ss = m * .026;
   cx.font = `600 ${ds}px ${F}`;
-  const items = [[st.name, ns, 900, ns * 1.35, 1], ...wrap(st.desc, a.w).map(t => [t, ds, 600, ds * 1.6, .9]), [st.scan, ss, 700, ss * 2.4, .7]];
+  const nc = st.nc || col, dc = st.dc || col;
+  const items = [[st.name, ns, 900, ns * 1.35, 1, nc], ...wrap(st.desc, a.w).map(t => [t, ds, 600, ds * 1.6, .9, dc]), [st.scan, ss, 700, ss * 2.4, .7, col]];
   let y = a.cy - items.reduce((s, i) => s + i[3], 0) / 2;
-  for (const [t, sz, wt, hh, al] of items) {
-    cx.font = `${wt} ${sz}px ${F}`; cx.globalAlpha = al;
+  for (const [t, sz, wt, hh, al, cl] of items) {
+    cx.font = `${wt} ${sz}px ${F}`; cx.globalAlpha = al; cx.fillStyle = cl;
     cx.fillText(t, a.x + a.w / 2, y + hh / 2);
     y += hh;
   }
@@ -207,6 +209,8 @@ function render() {
   cx.fillStyle = g; cx.fillRect(0, 0, W, H);
 
   const arcOn = lay === 'arc', zoneCol = ink(arcOn ? st.ac : st.bg);
+  if (!st.nc) $('#cnm').value = zoneCol;
+  if (!st.dc) $('#cds').value = zoneCol;
   let box, qa, qb, ta;
 
   let lw = m * .3, lh = 0;
@@ -248,11 +252,20 @@ function render() {
 
   if (st.cut) {
     const c = st.cut, r = Math.min(box.w / c.width, box.h / c.height), gw = c.width * r * st.gs, gh = c.height * r * st.gs;
+    const bx = box.x + (box.w - gw) / 2, by = box.y + (box.h - gh) / 2;
+    st.hit = { x: bx + st.ox, y: by + st.oy, w: gw, h: gh, bx: bx + gw / 2, by: by + gh / 2 };
     cx.save();
     cx.shadowColor = 'rgba(0,0,0,.4)'; cx.shadowBlur = m * .04 * k; cx.shadowOffsetY = m * .014 * k;
-    cx.drawImage(c, box.x + (box.w - gw) / 2, box.y + (box.h - gh) / 2, gw, gh);
+    cx.drawImage(c, st.hit.x, st.hit.y, gw, gh);
     cx.restore();
+    if (st.edit && !st.exp) {
+      cx.save();
+      cx.strokeStyle = rg(ink(st.bg), .8); cx.lineWidth = m * .004; cx.setLineDash([m * .015, m * .01]);
+      cx.strokeRect(st.hit.x, st.hit.y, gw, gh);
+      cx.restore();
+    }
   } else {
+    st.hit = null;
     cx.save(); cx.fillStyle = rg(ink(st.bg), .45); cx.direction = 'rtl'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
     cx.font = `700 ${m * .04}px ${F}`; cx.fillText('ارفع صورة القطعة', box.x + box.w / 2, box.y + box.h / 2); cx.restore();
   }
@@ -315,9 +328,56 @@ $('#font').onchange = e => {
   loadFont(f).then(() => { F = `'${f}','Cairo',sans-serif`; draw() });
 };
 $('#scale').onchange = e => { st.scale = +e.target.value; draw() };
+
+$('#ed').onchange = e => {
+  st.edit = e.target.checked;
+  cv.style.touchAction = st.edit ? 'none' : '';
+  cv.style.cursor = '';
+  document.querySelectorAll('.ed').forEach(el => el.style.display = st.edit ? '' : 'none');
+  draw();
+};
+$('#cnm').oninput = e => { st.nc = e.target.value; draw() };
+$('#cds').oninput = e => { st.dc = e.target.value; draw() };
+$('#edr').onclick = () => { st.ox = 0; st.oy = 0; st.nc = null; st.dc = null; draw() };
+
+let dg = null;
+const view = () => {
+  const r = cv.getBoundingClientRect(), s = Math.min(r.width / st.w, r.height / st.h);
+  return { r, s, ox: (r.width - st.w * s) / 2, oy: (r.height - st.h * s) / 2 };
+};
+const hitAt = e => {
+  if (!st.edit || !st.hit) return false;
+  const { r, s, ox, oy } = view(), h = st.hit;
+  const x = (e.clientX - r.left - ox) / s, y = (e.clientY - r.top - oy) / s;
+  return x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h;
+};
+cv.onpointerdown = e => {
+  if (!hitAt(e)) return;
+  dg = { x: e.clientX, y: e.clientY, s: view().s };
+  cv.setPointerCapture(e.pointerId);
+  cv.style.cursor = 'grabbing';
+  e.preventDefault();
+};
+cv.onpointermove = e => {
+  if (dg) {
+    const dx = (e.clientX - dg.x) / dg.s, dy = (e.clientY - dg.y) / dg.s;
+    dg.x = e.clientX; dg.y = e.clientY;
+    st.ox = clamp(st.ox + dx, -st.hit.bx, st.w - st.hit.bx);
+    st.oy = clamp(st.oy + dy, -st.hit.by, st.h - st.hit.by);
+    draw();
+    return;
+  }
+  cv.style.cursor = hitAt(e) ? 'grab' : '';
+};
+const endDrag = () => { dg = null; cv.style.cursor = ''; };
+cv.onpointerup = endDrag;
+cv.onpointercancel = endDrag;
+
 const fail = () => alert('تعذّر تصدير الصورة. إن كانت الصفحة مفتوحة مباشرة من الجهاز فارفع الشعار والباركودين من الحقول بدل تحميلها تلقائياً، أو شغّل الصفحة عبر خادم محلي أو استضافة.');
 $('#dl').onclick = () => {
+  st.exp = true;
   render();
+  st.exp = false;
   try {
     cv.toBlob(b => {
       if (!b) return fail();
@@ -327,6 +387,7 @@ $('#dl').onclick = () => {
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     }, 'image/png');
   } catch (e) { fail() }
+  draw();
 };
 $('#lgf').onchange = e => { if (e.target.files[0]) loadFile(e.target.files[0], i => { st.logo = i; draw() }) };
 if (local && !A.logo) $('#note').hidden = false;

@@ -98,6 +98,16 @@
 <label>الباركود الأول<input type="file" id="q1" accept="image/*"></label>
 <label>الباركود الثاني<input type="file" id="q2" accept="image/*"></label>
 </section>
+<section class="card">
+<h2>التحرير اليدوي</h2>
+<label class="chk"><input type="checkbox" id="ed">تفعيل وضع التحرير اليدوي</label>
+<div class="row ed" style="display:none">
+<label>لون العنوان<input type="color" id="cnm" value="#ffffff"></label>
+<label>لون الوصف<input type="color" id="cds" value="#ffffff"></label>
+</div>
+<p class="note ed" style="display:none">اسحب القطعة على التصميم لتحريكها</p>
+<button type="button" id="edr" class="ghost ed" style="display:none">إعادة الوضع الافتراضي</button>
+</section>
 </div>
 <section class="stage">
 <canvas id="cv" width="1080" height="1080"></canvas>
